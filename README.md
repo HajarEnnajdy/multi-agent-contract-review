@@ -1,4 +1,4 @@
-# Projet 44 — Assistance à la rédaction et à la revue contractuelle
+# Assistance à la rédaction et à la revue contractuelle
 
 Système multi-agents (LangGraph + RAG) qui lit un contrat, détecte les clauses à risque,
 les compare à des clauses standards, qualifie les déséquilibres et propose des reformulations
