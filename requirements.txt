@@ -1,0 +1,17 @@
+# Orchestration et LLM
+langgraph>=1.2,<2
+langchain-core>=1.0
+langchain-ollama>=1.0
+# Données et validation
+pydantic>=2.7
+python-dotenv
+datasets
+# Lecture des contrats
+pymupdf
+# RAG
+chromadb
+sentence-transformers
+# Interface et évaluation
+streamlit
+scikit-learn
+pytest
