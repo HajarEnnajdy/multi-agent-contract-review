@@ -25,6 +25,7 @@ EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM
 LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "1024"))   # longueur max d'une réponse du LLM
 LLM_TIMEOUT = int(os.getenv("LLM_TIMEOUT", "300"))         # délai max d'un appel au LLM (secondes)
 VERBOSE = os.getenv("VERBOSE", "1") == "1"                 # afficher la progression en direct
+PROMPT_VERSION = os.getenv("PROMPT_VERSION", "v3")       # v2 = descriptions courtes ; v3 = officielles + exemples
 USE_RAG = os.getenv("USE_RAG", "1") == "1"          # 0 = désactiver le RAG (ablation)
 MAX_CRITIQUE_ITERATIONS = int(os.getenv("MAX_CRITIQUE_ITERATIONS", "3"))
 TOP_K_REFERENCES = int(os.getenv("TOP_K_REFERENCES", "3"))

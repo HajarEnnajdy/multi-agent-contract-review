@@ -4,7 +4,10 @@ Deux passes : (1) pré-filtrage par mots-clés (rapide, pas de LLM) pour savoir 
 catégories chercher dans chaque section ; (2) le LLM confirme et cite le passage exact.
 Toute citation introuvable mot pour mot dans le contrat est rejetée (anti-hallucination).
 """
+import csv
+import json
 import re
+from functools import lru_cache
 
 from pydantic import BaseModel, Field
 
@@ -31,6 +34,61 @@ HINTS = {
     "Audit Rights": "right to audit or inspect books and records",
     "Insurance": "obligation to maintain insurance",
 }
+
+# --- Prompt v3 : descriptions officielles de CUAD + exemples réels (few-shot) ----------------
+# Les exemples viennent du clausier, donc UNIQUEMENT des contrats d'entraînement (pas de fuite).
+
+@lru_cache(maxsize=1)
+def official_descriptions() -> dict[str, str]:
+    """Descriptions des catégories rédigées par les juristes de CUAD (category_descriptions.csv)."""
+    path = config.RAW_DIR / "cuad" / "category_descriptions.csv"
+    if not path.exists():
+        return {}
+    out = {}
+    with open(path, encoding="utf-8-sig") as f:
+        for row in list(csv.reader(f))[1:]:
+            name = row[0].replace("Category:", "").strip().lower()
+            out[name] = " ".join(row[1].replace("Description:", "").split())
+    return out
+
+
+@lru_cache(maxsize=1)
+def fewshot_examples(k: int = 2) -> dict[str, list[str]]:
+    """k exemples courts par catégorie, tirés du clausier (contrats d'entraînement), de contrats différents."""
+    path = config.PROCESSED_DIR / "clausier.jsonl"
+    if not path.exists():
+        return {}
+    by_cat: dict[str, list[dict]] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        r = json.loads(line)
+        r["text"] = " ".join(r["text"].split())
+        if 80 <= len(r["text"]) <= 350:
+            by_cat.setdefault(r["category"], []).append(r)
+    out = {}
+    for cat, rows in by_cat.items():
+        rows.sort(key=lambda r: r["id"])            # ordre stable -> prompt reproductible
+        chosen, sources = [], set()
+        for r in rows:
+            if r["source"] not in sources:
+                chosen.append(r["text"]); sources.add(r["source"])
+            if len(chosen) == k:
+                break
+        out[cat] = chosen
+    return out
+
+
+def describe_categories(cats: list[str]) -> str:
+    """Texte qui présente les catégories au LLM, selon la version du prompt."""
+    if config.PROMPT_VERSION == "v2":
+        return "\n".join(f"- {c}: {HINTS.get(c, '')}" for c in cats)
+    desc, ex = official_descriptions(), fewshot_examples()
+    lines = []
+    for c in cats:
+        lines.append(f"- {c}: {desc.get(c.lower(), HINTS.get(c, ''))}")
+        for e in ex.get(c, []):
+            lines.append(f'    Example: "{e}"')
+    return "\n".join(lines)
+
 
 SYSTEM = (
     "You are a contract review assistant. You extract clauses from commercial contracts. "
@@ -65,8 +123,8 @@ def _locate(quote: str, section: Section) -> tuple[int, int] | None:
 def _extract_section(section: Section, cats: list[str]) -> list[Clause]:
     found: list[Clause] = []
     if llm_enabled():
-        cat_list = "\n".join(f"- {c}: {HINTS.get(c, '')}" for c in cats)
-        user = f"Categories to look for:\n{cat_list}\n\nSection:\n\"\"\"\n{section.text}\n\"\"\""
+        cat_list = describe_categories(cats)
+        user = f"Categories to look for (the examples come from OTHER contracts, never copy them):\n{cat_list}\n\nSection:\n\"\"\"\n{section.text}\n\"\"\""
         res = ask_structured(SYSTEM, user, _Extraction)
         for it in (res.items if res else []):
             if it.category not in cats:
