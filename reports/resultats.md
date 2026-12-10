@@ -8,6 +8,8 @@
 | 09/12 | Baseline mots-clés | aucun | 10 | 0,24 | 0,25 | 0,24 | < 1 s |
 | 09/12 | LLM prompt v1 | qwen2.5:3b | 10 | 0,62 | 0,22 | 0,33 | 14 s |
 | 09/12 | LLM prompt v1 | qwen2.5:7b | 10 | 0,71 | 0,21 | 0,32 | 47 s |
+| 10/12 | Baseline mots-clés v2 | aucun | 10 | 0,21 | 0,47 | 0,29 | < 1 s |
+| 10/12 | LLM prompt v2 + pré-filtre v2 | qwen2.5:7b | 10 | 0,59 | 0,34 | 0,43 | 39 s |
 
 Matériel : baseline sur PC (CPU) ; LLM sur Google Colab (GPU T4).
 
