@@ -34,9 +34,11 @@ HINTS = {
 
 SYSTEM = (
     "You are a contract review assistant. You extract clauses from commercial contracts. "
-    "Only extract a clause if the section really contains it. The 'quote' MUST be copied "
-    "verbatim from the section (exact characters, no paraphrase, no ellipsis). "
-    "If none of the categories is present, return an empty list."
+    "Extract EVERY passage of the section that belongs to one of the listed categories: "
+    "a category can appear several times in the same section, return one item per passage. "
+    "Only extract a passage if the section really contains it. Each 'quote' MUST be copied "
+    "verbatim from the section (exact characters, no paraphrase, no ellipsis), and should be "
+    "one or two sentences long. If none of the categories is present, return an empty list."
 )
 
 

@@ -22,7 +22,7 @@ OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:7b")
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2")
 
-LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "512"))   # longueur max d'une réponse du LLM
+LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "1024"))   # longueur max d'une réponse du LLM
 LLM_TIMEOUT = int(os.getenv("LLM_TIMEOUT", "300"))         # délai max d'un appel au LLM (secondes)
 VERBOSE = os.getenv("VERBOSE", "1") == "1"                 # afficher la progression en direct
 USE_RAG = os.getenv("USE_RAG", "1") == "1"          # 0 = désactiver le RAG (ablation)
