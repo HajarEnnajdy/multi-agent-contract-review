@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from projet44 import config  # noqa: E402
 from projet44.ingestion.segmenter import segment  # noqa: E402
-from projet44.tools.rules import candidate_categories  # noqa: E402
+from projet44.tools.prefilter import candidates  # noqa: E402
 
 
 def safe(name: str) -> str:  # même règle que scripts/02_prepare_cuad.py
@@ -53,7 +53,7 @@ def main():
     for doc in docs[:args.n]:
         cid, text = safe(doc["title"]), doc["paragraphs"][0]["context"]
         sections = segment(text)
-        cands = {s.id: set(candidate_categories(s.text)) & set(config.RISK_CATEGORIES) for s in sections}
+        cands = {s.id: set(candidates(s.text)) for s in sections}
         n_docs += 1
         n_calls += sum(1 for c in cands.values() if c)
         n_pairs += sum(len(c) for c in cands.values())
@@ -75,7 +75,7 @@ def main():
             stats[g["category"]][reason] += 1
 
     reasons = ["atteignable", "prefiltre", "doublon", "hors_section"]
-    print(f"Diagnostic sur {min(args.n, len(docs))} contrats de test\n")
+    print(f"Diagnostic sur {min(args.n, len(docs))} contrats de test — pré-filtre : {config.PREFILTER}\n")
     print(f"{'Catégorie':32s} {'total':>5s} " + " ".join(f"{r:>12s}" for r in reasons) + "   plafond")
     tot = Counter()
     for c in config.RISK_CATEGORIES:
@@ -88,7 +88,9 @@ def main():
     n = sum(tot.values())
     print(f"{'TOTAL':32s} {n:5d} " + " ".join(f"{tot[r]:12d}" for r in reasons)
           + f"   {tot['atteignable'] / n:6.0%}")
-    print(f"\nCoût : {n_calls / n_docs:.1f} appels LLM par contrat en moyenne "
+    print(f"\nPlafond si le LLM trouve aussi les doublons (prompt v2 : toutes les citations) : "
+          f"{(tot['atteignable'] + tot['doublon']) / n:.0%}")
+    print(f"Coût : {n_calls / n_docs:.1f} appels LLM par contrat en moyenne "
           f"({n_pairs / n_docs:.1f} paires section-catégorie)")
     print("\nPart de chaque cause dans les annotations NON atteignables :")
     lost = n - tot["atteignable"]

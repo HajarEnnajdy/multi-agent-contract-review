@@ -7,6 +7,7 @@ Toute citation introuvable mot pour mot dans le contrat est rejetée (anti-hallu
 import csv
 import json
 import re
+from collections import Counter
 from functools import lru_cache
 
 from pydantic import BaseModel, Field
@@ -15,7 +16,8 @@ from .. import config
 from ..llm import ask_structured, llm_enabled
 from ..schemas import Clause, Section
 from ..state import ContractState
-from ..tools.rules import best_sentence, candidate_categories
+from ..tools.prefilter import candidates
+from ..tools.rules import best_sentence
 
 HINTS = {
     "Termination For Convenience": "a party may terminate without cause / for convenience / at any time",
@@ -110,14 +112,55 @@ class _Extraction(BaseModel):
     items: list[_Item] = []
 
 
+# Statistiques de l'Extracteur (affichées par eval/eval_extraction.py)
+STATS = Counter()
+
+_QUOTES = str.maketrans({"\u2019": "'", "\u2018": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-"})
+
+
+def _ws_pattern(text: str) -> str:
+    """Motif regex tolérant aux espaces et sauts de ligne entre les mots."""
+    return r"\s+".join(re.escape(w) for w in text.split())
+
+
 def _locate(quote: str, section: Section) -> tuple[int, int] | None:
-    """Retrouve la citation dans la section (exacte, puis tolérante aux espaces)."""
-    i = section.text.find(quote)
+    """Retrouve la citation dans la section, de la plus stricte à la plus souple.
+
+    1. correspondance exacte ;
+    2. tolérance aux espaces / retours à la ligne ;
+    3. tolérance aux guillemets et tirets typographiques ;
+    4. citation coupée par « ... » : on cherche le début et la fin séparément ;
+    5. ancrage : les ~8 premiers et ~8 derniers mots, dans le bon ordre et à une distance raisonnable.
+    Si rien ne marche, la citation est considérée comme inventée et rejetée.
+    """
+    text = section.text
+    i = text.find(quote)
     if i >= 0:
         return section.start + i, section.start + i + len(quote)
-    pattern = r"\s+".join(re.escape(w) for w in quote.split())
-    m = re.search(pattern, section.text) if pattern else None
-    return (section.start + m.start(), section.start + m.end()) if m else None
+    q = quote.strip().strip('"').strip()
+    flags = re.IGNORECASE
+    for cand in (q, q.translate(_QUOTES)):
+        m = re.search(_ws_pattern(cand), text, flags) if cand.split() else None
+        if m:
+            return section.start + m.start(), section.start + m.end()
+    q = q.translate(_QUOTES)
+    norm_text = text.translate(_QUOTES)
+    parts = [p.strip() for p in re.split(r"\.\.\.|\u2026", q) if p.strip()]
+    if len(parts) >= 2:
+        a = re.search(_ws_pattern(parts[0]), norm_text, flags)
+        b = re.search(_ws_pattern(parts[-1]), norm_text[a.end():], flags) if a else None
+        if a and b:
+            STATS["fuzzy"] += 1
+            return section.start + a.start(), section.start + a.end() + b.end()
+    words = q.replace("...", " ").split()
+    if len(words) >= 12:
+        head, tail = " ".join(words[:8]), " ".join(words[-8:])
+        a = re.search(_ws_pattern(head), norm_text, flags)
+        b = re.search(_ws_pattern(tail), norm_text[a.end():], flags) if a else None
+        if a and b and (a.end() + b.end() - a.start()) <= 3 * len(q):
+            STATS["fuzzy"] += 1
+            return section.start + a.start(), section.start + a.end() + b.end()
+    return None
 
 
 def _extract_section(section: Section, cats: list[str]) -> list[Clause]:
@@ -128,11 +171,15 @@ def _extract_section(section: Section, cats: list[str]) -> list[Clause]:
         res = ask_structured(SYSTEM, user, _Extraction)
         for it in (res.items if res else []):
             if it.category not in cats:
+                STATS["hors_categories"] += 1
                 continue
+            STATS["citations"] += 1
             pos = _locate(it.quote, section)
-            if pos is None:            # citation inventée -> rejetée
+            if pos is None:            # citation introuvable dans le contrat -> rejetée
+                STATS["rejetees"] += 1
                 continue
-            found.append(Clause(id="", category=it.category, text=it.quote, section_id=section.id,
+            exact = section.text[pos[0] - section.start:pos[1] - section.start]
+            found.append(Clause(id="", category=it.category, text=exact, section_id=section.id,
                                 start=pos[0], end=pos[1], confidence=it.confidence, method="llm"))
     else:
         for c in cats:
@@ -148,7 +195,7 @@ def extractor_node(state: ContractState) -> dict:
     clauses: list[Clause] = []
     seen = set()
     for section in state["sections"]:
-        cats = [c for c in candidate_categories(section.text) if c in config.RISK_CATEGORIES]
+        cats = candidates(section.text)
         if not cats:
             continue
         if config.VERBOSE:

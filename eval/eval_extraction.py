@@ -72,6 +72,12 @@ def main():
         print(f"{c:35s} {p:.2f}  {r:.2f}  {f:.2f}   ({tp[c]}/{fp[c]}/{fn[c]})")
     P, R, F = prf(sum(tp.values()), sum(fp.values()), sum(fn.values()))
     print(f"{'MICRO (global)':35s} {P:.2f}  {R:.2f}  {F:.2f}")
+    from projet44.agents.extractor import STATS
+    if STATS["citations"]:
+        print(f"Citations du LLM : {STATS['citations']}, retrouvées par recherche souple : {STATS['fuzzy']}, "
+              f"rejetées (introuvables) : {STATS['rejetees']} ({STATS['rejetees'] / STATS['citations']:.0%}), "
+              f"hors catégories demandées : {STATS['hors_categories']}")
+    print(f"Pré-filtre : {config.PREFILTER}, prompt : {config.PROMPT_VERSION}")
 
 
 if __name__ == "__main__":
