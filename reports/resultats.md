@@ -13,6 +13,8 @@
 | 10/12 | LLM prompt v3 (officielles + few-shot) | qwen2.5:7b | 10 | 0,58 | 0,30 | 0,40 | 35 s |
 | 10/12 | LLM prompt v2 + pré-filtre v2 | qwen2.5:7b | 30 | 0,56 | 0,35 | 0,43 | 40 s |
 | 10/12 | LLM prompt v3 + pré-filtre v2 | qwen2.5:7b | 30 | 0,65 | 0,30 | 0,41 | 34 s |
+| 11/12 | LLM prompt v2 + pré-filtre hybride | qwen2.5:7b | 10 | 0,49 | 0,36 | 0,42 | 44 s |
+| 11/12 | LLM prompt v2 + pré-filtre hybride | qwen2.5:14b | 10 | 0,54 | 0,57 | 0,55 | ~100 s |
 
 Matériel : baseline sur PC (CPU) ; LLM sur Google Colab (GPU T4).
 
@@ -36,3 +38,5 @@ Matériel : baseline sur PC (CPU) ; LLM sur Google Colab (GPU T4).
 ## Diagnostic du rappel
 | v3 (hybride : mots-clés + classifieur appris, seuil 0,2) | 66 % (93 % avec doublons) | 59 | 19,5 |
 - Le classifieur est entraîné uniquement sur les contrats d'entraînement et son seuil est choisi sur une validation : pas de fuite vers le test.
+
+- Le diagnostic montre que, une fois le pré-filtre amélioré, la perte principale vient de la capacité du LLM (7B paramètres) à extraire toutes les clauses d'une section. »
