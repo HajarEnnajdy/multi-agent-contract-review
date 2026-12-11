@@ -17,12 +17,19 @@
 | 11/12 | LLM prompt v2 + pré-filtre hybride | qwen2.5:14b | 10 | 0,54 | 0,57 | 0,55 | ~100 s |
 
 Matériel : baseline sur PC (CPU) ; LLM sur Google Colab (GPU T4).
+## Trois métriques — baseline sans LLM (102 contrats de test, 15 catégories)
+
+| Configuration | Par passage (P / R / F1) | Par contrat (P / R / F1) | Localisation |
+|---|---|---|---|
+| Mots-clés v2, sans LLM | 0,18 / 0,46 / 0,26 | 0,56 / 0,94 / 0,71 | 75 % | 
 
 ## Observations
 
 - Le LLM triple la précision (0,24 → 0,71) mais le rappel reste bas (~0,21).
 - Le 3b fait aussi bien que le 7b pour l'extraction, et 3 fois plus vite.
 - Vitesse : mini-contrat en ~30 min sur PC (3b, CPU) contre 112 s sur Colab (7b, GPU).
+- Une fois le pré-filtre amélioré, le LLM devient la limite : le 14b extrait 135 citations contre 95 pour le 7b, et le F1 passe de 0,42 à 0,55. Seulement 5 à 7 % des citations sont rejetées par la vérification.
+
 
 ## Analyse d'erreurs
 
@@ -40,3 +47,17 @@ Matériel : baseline sur PC (CPU) ; LLM sur Google Colab (GPU T4).
 - Le classifieur est entraîné uniquement sur les contrats d'entraînement et son seuil est choisi sur une validation : pas de fuite vers le test.
 
 - Le diagnostic montre que, une fois le pré-filtre amélioré, la perte principale vient de la capacité du LLM (7B paramètres) à extraire toutes les clauses d'une section. »
+
+## Détecteur-Déséquilibres — UNFAIR-ToS (LexGLUE), jeu de test
+
+| Configuration | Échantillon | Micro-F1 | Macro-F1 | Abusive ? P / R / F1 |
+|---|---|---|---|---|
+| Règles seules | complet (1 607 phrases) | 0,40 | 0,46 | 0,31 / 0,75 / 0,44 |
+| Règles seules | équilibré (344 phrases) | 0,69 | 0,70 | 0,79 / 0,75 / 0,77 |
+
+Observation : les règles détectent le sujet (ex. arbitrage : 6 vrais positifs pour 126 faux) mais pas le caractère abusif.
+
+| LLM qwen2.5:14b | complet (1 607 phrases) | 0,49 | 0,55 | 0,36 / 0,95 / 0,52 |
+
+Observation : sur le jeu complet, le LLM détecte 95 % des clauses abusives mais signale 294 phrases équitables
+sur ~1 435 (précision 0,36). L'échantillon équilibré surestimait la précision (0,83).
