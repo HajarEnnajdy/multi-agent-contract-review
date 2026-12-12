@@ -61,3 +61,15 @@ Observation : les règles détectent le sujet (ex. arbitrage : 6 vrais positifs 
 
 Observation : sur le jeu complet, le LLM détecte 95 % des clauses abusives mais signale 294 phrases équitables
 sur ~1 435 (précision 0,36). L'échantillon équilibré surestimait la précision (0,83).
+## Comparateur — recherche RAG (613 clauses de test CUAD, 15 catégories, CPU, 188 s)
+
+Sans filtre de catégorie (micro) :
+| Méthode | Hit@1 | P@3 | Hit@3 | MRR |
+|---|---|---|---|---|
+| Hasard | 0.08 | 0.08 | 0.21 | - |
+| TF-IDF | 0.74 | 0.71 | 0.87 | 0.81 |
+| Embeddings MiniLM | 0.73 | 0.69 | 0.86 | 0.80 |
+Macro Hit@1 : embeddings 0.69 / TF-IDF 0.67.
+
+Avec filtre : score moyen de la meilleure référence 0.69 ; AUC bonne vs autre catégorie = 0.94.
+Limite : sans LLM, deviation > 0.6 pour seulement 7/613 clauses -> seuil du Détecteur à recalibrer (~0.45).
