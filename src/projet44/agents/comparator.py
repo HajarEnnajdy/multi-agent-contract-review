@@ -26,13 +26,14 @@ def comparator_node(state: ContractState) -> dict:
     for cl in state["clauses"]:
         refs = vector_store.search(cl.text, cl.category, exclude_source=state["contract_id"])
         deviation, differences = (1 - max(r.score for r in refs)) if refs else 0.5, []
+        method = "rag" if refs else "none"
         if llm_enabled() and refs:
             ref_txt = "\n\n".join(f"[{r.id}] {r.text[:800]}" for r in refs)
             res = ask_structured(SYSTEM, f"Category: {cl.category}\n\nClause:\n{cl.text}\n\nReferences:\n{ref_txt}", _Cmp)
             if res:
-                deviation, differences = res.deviation, res.differences
+                deviation, differences, method = res.deviation, res.differences, "llm"
         comparisons[cl.id] = Comparison(clause_id=cl.id, deviation=round(deviation, 3),
-                                        differences=differences, references=refs)
+                                        differences=differences, references=refs, method=method)
 
     found = {c.category for c in state["clauses"]}
     missing = [c for c in config.EXPECTED_CATEGORIES if c not in found]

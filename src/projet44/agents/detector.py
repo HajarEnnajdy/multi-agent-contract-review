@@ -8,6 +8,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel
 
+from .. import config
 from ..llm import ask_structured, llm_enabled
 from ..schemas import RiskAssessment
 from ..state import ContractState
@@ -32,12 +33,20 @@ class _Risk(BaseModel):
     justification: str
 
 
+def deviation_is_high(comp) -> bool:
+    """La clause s'éloigne-t-elle nettement des clauses standards ? Le seuil dépend de qui a calculé l'écart."""
+    if comp.method == "none":          # pas de référence : l'écart 0,5 par défaut ne veut rien dire
+        return False
+    seuil = config.DEVIATION_THRESHOLD_LLM if comp.method == "llm" else config.DEVIATION_THRESHOLD_RAG
+    return comp.deviation > seuil
+
+
 def detector_node(state: ContractState) -> dict:
     risks: dict[str, RiskAssessment] = {}
     for cl in state["clauses"]:
         triggered, types, score = apply_rules(cl.category, cl.text)
         comp = state.get("comparisons", {}).get(cl.id)
-        if comp and comp.deviation > 0.6 and score > 0:
+        if comp and score > 0 and deviation_is_high(comp):
             score += 1
         level = level_from_score(score)
         justification = ("Règles déclenchées : " + ", ".join(triggered)) if triggered else "Aucune règle de déséquilibre déclenchée."

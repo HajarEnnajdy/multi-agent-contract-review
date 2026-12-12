@@ -30,6 +30,10 @@ PROMPT_VERSION = os.getenv("PROMPT_VERSION", "v2")       # v2 = descriptions cou
 USE_RAG = os.getenv("USE_RAG", "1") == "1"          # 0 = désactiver le RAG (ablation)
 MAX_CRITIQUE_ITERATIONS = int(os.getenv("MAX_CRITIQUE_ITERATIONS", "3"))
 TOP_K_REFERENCES = int(os.getenv("TOP_K_REFERENCES", "3"))
+# Seuils d'écart (deviation) au-delà desquels le Détecteur ajoute +1 au score des règles.
+# RAG : calibré sur eval/eval_comparator.py (613 clauses de test : seulement 7 dépassent 0,6 ; ~0,45 isole le tiers le plus éloigné).
+DEVIATION_THRESHOLD_RAG = float(os.getenv("DEVIATION_THRESHOLD_RAG", "0.45"))
+DEVIATION_THRESHOLD_LLM = float(os.getenv("DEVIATION_THRESHOLD_LLM", "0.6"))
 
 # Catégories CUAD (noms exacts tels qu'ils apparaissent dans CUADv1.json).
 ALL_CATEGORIES = [

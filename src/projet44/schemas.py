@@ -40,6 +40,7 @@ class Comparison(BaseModel):
     deviation: float = Field(ge=0, le=1, description="0 = identique aux standards, 1 = très éloignée")
     differences: list[str] = []
     references: list[Reference] = []
+    method: str = "rag"  # "rag" (1 - score de similarité), "llm" (écart estimé par le LLM), "none" (aucune référence)
 
 
 class RiskAssessment(BaseModel):
