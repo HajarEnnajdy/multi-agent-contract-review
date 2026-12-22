@@ -88,3 +88,21 @@ Notation pré-remplie automatiquement, puis vérifiée et corrigée par l'auteur
 Vérificateur vs notation humaine : accord 22 / 30 (73 %) ; trop strict 6 ; trop laxiste 2 ; quand il dit « ok », il a raison 1 fois sur 3.
 
 Constats : (1) le juge LLM rejette les clauses rendues réciproques ; (2) le Rédacteur invente des chiffres ou des clauses et fait de la fausse réciprocité ; (3) environ 8 clauses étaient déjà réciproques (les règles détectent le sujet, pas le déséquilibre).
+
+## Rédacteur + Vérificateur : itérations v1 -> v2 -> v3 (qwen2.5:14b, mêmes 30 clauses)
+
+Notation pré-remplie automatiquement, puis vérifiée et corrigée par l'auteure.
+
+| | v1 | v2 | v3 |
+|---|---|---|---|
+| Bonnes suggestions (3 critères) | 7/30 (23 %) | 13/30 (43 %) | 21/30 (70 %) |
+| Plus équilibrée | 43 % | 43 % | 73 % |
+| Rédaction correcte | 50 % | 60 % | 73 % |
+| Accord Vérificateur / humain | 73 % | 50 % | 73 % |
+| Trop strict / trop laxiste | 6 / 2 | 1 / 14 | 8 / 0 |
+| Précision du « ok » | 33 % | 46 % | 100 % |
+| Durée | 40 min | 25 min | 36 min |
+
+v3 : 8 clauses déjà réciproques détectées automatiquement (sans LLM) ; hors de ces 8, 13/22 réécritures bonnes (59 %).
+Baseline sans LLM v3 : 9/30 bonnes ; accord Vérificateur / humain 97 % (contrôles déterministes fiables).
+Limite : le juge LLM (14b) est difficile à calibrer ; en v3 il est trop strict (fausse réciprocité signalée sur des résiliations rendues réciproques), défaut jugé acceptable car la validation humaine suit.
