@@ -66,7 +66,7 @@ def prf(tp, fp, fn):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", choices=["rules", "llm"], default="rules")
+    ap.add_argument("--mode", choices=["rules", "llm", "clf", "hybride"], default="rules")
     ap.add_argument("--echantillon", choices=["tout", "equilibre"], default="tout")
     ap.add_argument("--n", type=int, default=0, help="nombre max de phrases (0 = toutes)")
     ap.add_argument("--seed", type=int, default=0)
@@ -92,7 +92,7 @@ def main():
     preds = []
     for i, d in enumerate(data, 1):
         preds.append(classify(d["text"], mode=args.mode))
-        if args.mode == "llm" and i % 25 == 0:
+        if args.mode in ("llm", "hybride") and i % 25 == 0:
             print(f"  {i}/{len(data)} phrases ({time.time() - t0:.0f} s)", flush=True)
     duration = time.time() - t0
 
@@ -123,7 +123,8 @@ def main():
 
     out_dir = config.OUTPUT_DIR / "predictions"
     out_dir.mkdir(parents=True, exist_ok=True)
-    tag = config.OLLAMA_MODEL.replace(":", "_") if args.mode == "llm" else "regles"
+    tag = {"llm": config.OLLAMA_MODEL.replace(":", "_"), "rules": "regles", "clf": "classifieur",
+           "hybride": "hybride_" + config.OLLAMA_MODEL.replace(":", "_")}[args.mode]
     out = out_dir / f"unfair_{tag}_{args.echantillon}_n{len(data)}.json"
     out.write_text(json.dumps({"mode": args.mode, "model": config.OLLAMA_MODEL if args.mode == "llm" else None,
                                "echantillon": args.echantillon, "seed": args.seed,

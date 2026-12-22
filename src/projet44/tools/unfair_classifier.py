@@ -83,7 +83,20 @@ def classify_llm(text: str) -> list[str] | None:
 
 
 def classify(text: str, mode: str = "auto") -> list[str]:
-    """mode : "rules", "llm" ou "auto" (LLM si disponible, sinon règles)."""
+    """mode : "rules", "llm", "clf" (classifieur appris), "hybride" (types du LLM confirmés par le
+    classifieur appris) ou "auto" (LLM si disponible, sinon règles)."""
+    from . import unfair_ml
+    if mode == "clf":
+        return unfair_ml.classify(text) if unfair_ml.available() else classify_rules(text)
+    if mode == "hybride":
+        if not unfair_ml.available():
+            mode = "auto"
+        elif not llm_enabled():
+            return unfair_ml.classify(text)
+        else:
+            out = classify_llm(text)
+            clf = unfair_ml.classify(text)
+            return clf if out is None else [t for t in out if t in clf]
     if mode == "rules" or (mode == "auto" and not llm_enabled()):
         return classify_rules(text)
     out = classify_llm(text)

@@ -28,3 +28,10 @@ def test_rules_on_typical_sentences():
 
 def test_auto_mode_without_llm_uses_rules():
     assert classify("Any dispute will be resolved by binding arbitration.") == ["Arbitration"]
+
+
+def test_clf_mode_falls_back_to_rules_without_model(monkeypatch):
+    from projet44.tools import unfair_ml
+    monkeypatch.setattr(unfair_ml, "available", lambda: False)
+    assert classify("Any dispute will be resolved by binding arbitration.", mode="clf") == ["Arbitration"]
+    assert classify("Any dispute will be resolved by binding arbitration.", mode="hybride") == ["Arbitration"]

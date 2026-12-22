@@ -106,3 +106,16 @@ Notation pré-remplie automatiquement, puis vérifiée et corrigée par l'auteur
 v3 : 8 clauses déjà réciproques détectées automatiquement (sans LLM) ; hors de ces 8, 13/22 réécritures bonnes (59 %).
 Baseline sans LLM v3 : 9/30 bonnes ; accord Vérificateur / humain 97 % (contrôles déterministes fiables).
 Limite : le juge LLM (14b) est difficile à calibrer ; en v3 il est trop strict (fausse réciprocité signalée sur des résiliations rendues réciproques), défaut jugé acceptable car la validation humaine suit.
+
+## Détecteur v2 : classifieur appris sur UNFAIR-ToS (test complet, 1 607 phrases)
+
+TF-IDF (mots + caractères) + régression logistique, un classifieur par type ; entraîné sur train (5 532 phrases), seuils réglés sur validation (2 275), évalué une seule fois sur test. 15 s sur CPU.
+
+| Méthode | micro-F1 | macro-F1 | Abusive ? P / R / F1 |
+|---|---|---|---|
+| Règles seules | 0.40 | 0.46 | 0.31 / 0.75 / 0.44 |
+| LLM qwen2.5:14b seul | 0.49 | 0.55 | 0.36 / 0.95 / 0.52 |
+| Classifieur appris | 0.75 | 0.77 | 0.82 / 0.80 / 0.81 |
+| Référence LexGLUE (fine-tuning) | - | 0.80 | - |
+
+Précision x2,3 au prix de 15 points de rappel.
