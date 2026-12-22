@@ -38,3 +38,13 @@ def test_critic_rejects_generic_text():
     original = "EKR may terminate this Agreement for convenience upon sixty days written notice to PPI."
     assert vocabulary_overlap(original, "Either Party may terminate this Agreement for convenience upon [NUMBER] days written notice to the other Party.") > 0.3
     assert vocabulary_overlap(original, "Each party's aggregate liability shall not exceed [AMOUNT].") < 0.3
+
+
+def test_already_balanced_and_replaced_numbers():
+    from projet44.agents.critic import already_balanced, replaced_numbers
+    assert already_balanced("Cap On Liability", "In no event shall any party be liable for indirect damages.")
+    assert not already_balanced("Termination For Convenience", "EKR may terminate this Agreement for convenience at any time.")
+    # « mutual written agreement » ne rend pas la clause réciproque
+    assert not already_balanced("Renewal Term", "as extended by the mutual written agreement of the parties, unless the Company provides 90 days' notice")
+    assert replaced_numbers("no earlier than three (3) years", "no earlier than [DURATION]") == ["3"]
+    assert replaced_numbers("upon thirty (30) days", "upon thirty (30) days, either party") == []

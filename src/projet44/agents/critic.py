@@ -9,10 +9,13 @@ Contrôles déterministes (toujours actifs) :
   5. la suggestion reprend au moins 30 % du vocabulaire de l'original (sinon c'est un texte générique qui
      a perdu l'objet de la clause : seuil choisi sur les 30 clauses de test, où les réécritures du LLM
      reprennent de 36 à 100 % du vocabulaire et les modèles fixes de 0 à 40 %) ;
-  6. l'ASYMÉTRIE diminue : on ne compte que les règles qui détectent un droit réservé à une seule partie.
+  6. les chiffres convenus de l'original (durées, montants, numéros de section) ne sont pas remplacés par des
+     espaces réservés ;
+  7. l'ASYMÉTRIE diminue : on ne compte que les règles qui détectent un droit réservé à une seule partie.
      Les règles qui détectent seulement le SUJET (ex. « Uncapped Liability » se déclenche sur toute clause de
      cette catégorie) ne peuvent pas baisser par une réécriture : elles sont ignorées ici.
-Contrôle LLM (optionnel) : fidélité à l'objet de la clause et équilibre réel.
+Contrôles LLM (optionnels) : fidélité à l'objet et équilibre réel, puis une question dédiée à la
+« fausse réciprocité » : une obligation ajoutée à une partie a-t-elle un sens vu son rôle ?
 """
 import re
 
@@ -33,6 +36,19 @@ ASYMMETRY_RULES = set(ONE_SIDED_ONLY) | {"modification_unilaterale", "asymetrie_
 _WEIGHTS["asymetrie_droits"] = 2
 
 
+# Formules qui montrent qu'une clause s'applique déjà aux deux parties.
+# (Plus large que MUTUAL du Détecteur ; « mutual » seul est exclu : « mutual written agreement » ne rend pas
+# une clause réciproque.)
+RECIPROCAL = re.compile(r"\beither party\b|\beach party\b|\bneither party\b|\bany party\b|\bboth parties\b|"
+                        r"\beach of the parties\b|\bthe parties hereto\b|\bone party\b.{0,80}\bthe other\b",
+                        re.IGNORECASE | re.DOTALL)
+
+
+def already_balanced(category: str, text: str) -> bool:
+    """Clause déjà réciproque et sans asymétrie détectée : rien à réécrire."""
+    return bool(RECIPROCAL.search(text)) and asymmetry_score(category, text) == 0
+
+
 def asymmetry_score(category: str, text: str) -> int:
     triggered, _, _ = apply_rules(category, text)
     return sum(_WEIGHTS.get(r, 1) for r in triggered if r in ASYMMETRY_RULES)
@@ -49,6 +65,14 @@ def vocabulary_overlap(original: str, proposed: str) -> float:
     a = {w.lower() for w in _WORD.findall(original)} - _STOP
     b = {w.lower() for w in _WORD.findall(proposed)} - _STOP
     return len(a & b) / max(1, len(a))
+
+
+def replaced_numbers(original: str, proposed: str) -> list[str]:
+    """Chiffres de l'original disparus alors que des espaces réservés ont été ajoutés."""
+    added = set(PLACEHOLDER.findall(proposed)) - set(PLACEHOLDER.findall(original))
+    if not added:
+        return []
+    return sorted(set(NUM.findall(original)) - set(NUM.findall(proposed)))
 
 
 def bad_placeholders(original: str, proposed: str) -> list[str]:
@@ -68,6 +92,23 @@ SYSTEM = (
 )
 
 
+ROLE_SYSTEM = (
+    "You check a rewrite of a contract clause for FAKE RECIPROCITY. Compare the original and the rewrite. "
+    "List every obligation, restriction or grant that the rewrite imposes on a party that the original did NOT "
+    "bind. For each one, decide whether that party could reasonably accept it given its role in the deal. "
+    "Examples that are NOT reasonable: a licensor barred from using or competing with its own know-how; a buyer "
+    "barred from competing with the business it just bought; a company granting its brand or likeness to the "
+    "person it pays to endorse it; a marketplace barred from its own core business; a party licensed rights it "
+    "already owns. Making a termination right, a notice period or a liability exclusion apply to both parties IS "
+    "reasonable. ok=false if at least one added obligation is not reasonable. problem: one short sentence in French."
+)
+
+
+class _RoleCheck(BaseModel):
+    ok: bool
+    problem: str = ""
+
+
 class _Judge(BaseModel):
     ok: bool
     problems: list[str] = []
@@ -82,7 +123,7 @@ def critic_node(state: ContractState) -> dict:
         problems = []
         cat = by_id[cid].category
         if s.no_change:   # le Rédacteur dit « déjà équilibrée » : on vérifie que c'est bien réciproque
-            if not MUTUAL.search(s.original) or asymmetry_score(cat, s.original) > 0:
+            if not already_balanced(cat, s.original):
                 problems.append("La clause n'est pas réciproque : une réécriture est nécessaire.")
             critiques[cid] = Critique(clause_id=cid, status="ok" if not problems else "a_corriger", problems=problems)
             continue
@@ -102,6 +143,10 @@ def critic_node(state: ContractState) -> dict:
         if overlap < MIN_OVERLAP:
             problems.append(f"La suggestion ne reprend que {overlap:.0%} du vocabulaire de l'original : "
                             "l'objet de la clause risque d'être perdu.")
+        lost = replaced_numbers(s.original, s.proposed)
+        if lost:
+            problems.append(f"Chiffres de l'original remplacés par des espaces réservés : {lost} -> garder les "
+                            "chiffres convenus.")
         bad = bad_placeholders(s.original, s.proposed)
         if bad:
             problems.append(f"Espaces réservés non autorisés : {bad} -> garder le texte de l'original.")
@@ -112,6 +157,10 @@ def critic_node(state: ContractState) -> dict:
             res = ask_structured(SYSTEM, f"Original:\n{s.original}\n\nRewrite:\n{s.proposed}", _Judge)
             if res and not res.ok:
                 problems.extend(res.problems or ["Rejeté par le juge LLM."])
+        if not problems and llm_enabled():
+            role = ask_structured(ROLE_SYSTEM, f"Original:\n{s.original}\n\nRewrite:\n{s.proposed}", _RoleCheck)
+            if role and not role.ok:
+                problems.append("Fausse réciprocité : " + (role.problem or "obligation sans sens pour cette partie."))
         critiques[cid] = Critique(clause_id=cid, status="ok" if not problems else "a_corriger", problems=problems)
 
     n_bad = sum(c.status != "ok" for c in critiques.values())

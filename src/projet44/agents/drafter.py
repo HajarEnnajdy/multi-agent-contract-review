@@ -6,6 +6,7 @@ en tenant compte des problèmes signalés (c'est la boucle de rétroaction).
 from pydantic import BaseModel
 
 from ..llm import ask_structured, llm_enabled
+from .critic import already_balanced
 from ..schemas import Suggestion
 from ..state import ContractState
 
@@ -19,8 +20,10 @@ SYSTEM = (
     "role (a licensee using know-how, a seller in an acquisition, a person licensing her image, an exclusive "
     "distributor), do NOT impose it on the other party: limit it instead (shorter duration, narrower scope or "
     "territory, compensation, exit right).\n"
-    "3. NEVER invent numbers, amounts, durations, formulas, new obligations or new exceptions. Replace a number "
-    "only with one of these placeholders: [AMOUNT], [NUMBER], [DURATION], [PERCENTAGE], [TERRITORY], [DATE].\n"
+    "3. NEVER invent numbers, amounts, durations, formulas, new obligations or new exceptions. KEEP every number, "
+    "duration, amount and section reference of the original exactly as written (including redaction marks such "
+    "as [**] or [***]). Use a placeholder ([AMOUNT], [NUMBER], [DURATION], [PERCENTAGE], [TERRITORY], [DATE]) only "
+    "for a NEW element you add, such as a new notice period or a new cap.\n"
     "4. If the clause is ALREADY reciprocal and balanced, set already_balanced=true and copy it unchanged.\n"
     "Write the clause in English (same language as the contract). 'rationale' in French. "
     "'reference_ids' = ids of the references you used."
@@ -62,7 +65,10 @@ def drafter_node(state: ContractState) -> dict:
         comp = state.get("comparisons", {}).get(cid)
         refs = comp.references if comp else []
         sugg = None
-        if llm_enabled():
+        if already_balanced(cl.category, cl.text):   # contrôle automatique : inutile d'appeler le LLM
+            sugg = Suggestion(clause_id=cid, original=cl.text, proposed=cl.text, iteration=iteration, no_change=True,
+                              rationale="Clause déjà réciproque, aucune asymétrie détectée (contrôle automatique).")
+        elif llm_enabled():
             ref_txt = "\n\n".join(f"[{r.id}] {r.text[:700]}" for r in refs) or "none"
             feedback = ("\nPrevious attempt was rejected for: " + "; ".join(crit.problems)) if crit and crit.problems else ""
             user = (f"Category: {cl.category}\nRisk: {risk.level} ({', '.join(risk.imbalance_types)})\n"

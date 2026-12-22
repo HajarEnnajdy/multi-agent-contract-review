@@ -90,6 +90,10 @@ def problem_kind(p: str) -> str:
         return "déséquilibre non réduit"
     if p.startswith("La suggestion ne reprend que") or p.startswith("Aucune réécriture proposée"):
         return "objet perdu (texte générique)"
+    if p.startswith("Chiffres de l'original remplacés"):
+        return "chiffres convenus remplacés"
+    if p.startswith("Fausse réciprocité"):
+        return "fausse réciprocité"
     if p.startswith("Espaces réservés non autorisés"):
         return "espaces réservés non autorisés"
     if p.startswith("La clause n'est pas réciproque"):
