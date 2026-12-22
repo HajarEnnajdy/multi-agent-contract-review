@@ -73,3 +73,18 @@ Macro Hit@1 : embeddings 0.69 / TF-IDF 0.67.
 
 Avec filtre : score moyen de la meilleure référence 0.69 ; AUC bonne vs autre catégorie = 0.94.
 Limite : sans LLM, deviation > 0.6 pour seulement 7/613 clauses -> seuil du Détecteur à recalibrer (~0.45).
+
+## Rédacteur + Vérificateur : notation humaine (qwen2.5:14b, 30 clauses)
+
+Notation pré-remplie automatiquement, puis vérifiée et corrigée par l'auteure (X corrections sur 90).
+
+| Critère | Résultat |
+|---|---|
+| Objet conservé | 27 / 30 (90 %) |
+| Plus équilibrée | 13 / 30 (43 %) |
+| Rédaction correcte | 15 / 30 (50 %) |
+| **Bonnes suggestions (3 critères)** | **7 / 30 (23 %)** |
+
+Vérificateur vs notation humaine : accord 22 / 30 (73 %) ; trop strict 6 ; trop laxiste 2 ; quand il dit « ok », il a raison 1 fois sur 3.
+
+Constats : (1) le juge LLM rejette les clauses rendues réciproques ; (2) le Rédacteur invente des chiffres ou des clauses et fait de la fausse réciprocité ; (3) environ 8 clauses étaient déjà réciproques (les règles détectent le sujet, pas le déséquilibre).
