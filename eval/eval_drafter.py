@@ -88,6 +88,12 @@ def problem_kind(p: str) -> str:
         return "chiffres inventés"
     if p.startswith("Le déséquilibre ne diminue pas"):
         return "déséquilibre non réduit"
+    if p.startswith("La suggestion ne reprend que") or p.startswith("Aucune réécriture proposée"):
+        return "objet perdu (texte générique)"
+    if p.startswith("Espaces réservés non autorisés"):
+        return "espaces réservés non autorisés"
+    if p.startswith("La clause n'est pas réciproque"):
+        return "« déjà équilibrée » refusé"
     return "rejet du juge LLM"
 
 
@@ -115,7 +121,8 @@ def run_one(idx: int, g: dict) -> dict:
         state.update(critic_node(state))
         s, c = state["suggestions"][cid], state["critiques"][cid]
         history.append({"proposee": s.proposed, "statut": c.status, "problemes": c.problems,
-                        "modele_fixe": "mode sans LLM" in s.rationale})
+                        "modele_fixe": "mode sans LLM" in s.rationale,
+                        "sans_changement": getattr(s, "no_change", False)})
         if c.status == "ok":
             break
 
@@ -128,6 +135,7 @@ def run_one(idx: int, g: dict) -> dict:
         "ecart": state["comparisons"][cid].deviation, "methode_ecart": state["comparisons"][cid].method,
         "references": [r.id for r in state["comparisons"][cid].references],
         "proposee": final.proposed, "explication": final.rationale, "references_citees": final.reference_ids,
+        "sans_changement": getattr(final, "no_change", False),
         "verdict_final": state["critiques"][cid].status, "tours": len(history), "historique": history,
         "score_regles_avant": before, "score_regles_apres": after,
         "espaces_reserves": len(PLACEHOLDER.findall(final.proposed)),
@@ -155,6 +163,7 @@ def summarize(rows: list[dict]) -> dict:
         "avec_espaces_reserves": sum(r["espaces_reserves"] > 0 for r in rows),
         "ressemblance_moyenne": round(sum(r["ressemblance"] for r in rows) / n, 3),
         "repli_modele_fixe": fixed,
+        "laissees_telles_quelles": sum(r.get("sans_changement", False) for r in rows),
     }
 
 
@@ -177,6 +186,7 @@ def print_summary(s: dict, rows: list[dict]):
     print(f"Suggestions avec espaces réservés ([AMOUNT]...) : {pct('avec_espaces_reserves')}")
     print(f"Ressemblance moyenne avec l'original : {s['ressemblance_moyenne']:.2f}  (0 = tout réécrit, 1 = inchangé)")
     print(f"Repli sur un modèle fixe (LLM sans réponse ou mode sans LLM) : {s['repli_modele_fixe']} / {n}")
+    print(f"Laissées telles quelles (jugées déjà équilibrées) : {s['laissees_telles_quelles']} / {n}")
 
     print("\nPar catégorie (validées à la fin / clauses) :")
     per = defaultdict(lambda: [0, 0])
@@ -192,7 +202,8 @@ def write_csv(rows: list[dict], path: Path):
         w = csv.writer(f, delimiter=";")
         w.writerow(["id", "categorie", "originale", "proposee", "verdict_verificateur", "problemes_restants", *HUMAN_COLS])
         for r in rows:
-            w.writerow([r["id"], r["categorie"], r["originale"], r["proposee"], r["verdict_final"],
+            proposee = "[INCHANGÉE : jugée déjà équilibrée] " + r["proposee"] if r.get("sans_changement") else r["proposee"]
+            w.writerow([r["id"], r["categorie"], r["originale"], proposee, r["verdict_final"],
                         " | ".join(r["historique"][-1]["problemes"]), "", "", "", ""])
 
 
@@ -239,6 +250,7 @@ def main():
     ap.add_argument("--n", type=int, default=30)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--sans-llm", action="store_true", help="baseline : modèles de clauses fixes, sans LLM")
+    ap.add_argument("--suffixe", default="", help="ajouté au nom des fichiers (ex. v2) pour ne pas écraser un run précédent")
     ap.add_argument("--noter", type=Path, help="CSV noté à la main -> calcule l'accord avec le Vérificateur")
     args = ap.parse_args()
 
@@ -251,6 +263,8 @@ def main():
     from projet44 import config
     from projet44.llm import llm_enabled
     tag = (config.OLLAMA_MODEL if llm_enabled() else "sans-llm").replace(":", "_")
+    if args.suffixe:
+        tag += "_" + args.suffixe
     clauses = select_clauses(args.n, args.seed)
     print(f"Modèle : {tag} | {len(clauses)} clauses risquées de test | "
           f"au plus {config.MAX_CRITIQUE_ITERATIONS} tours Rédacteur -> Vérificateur")

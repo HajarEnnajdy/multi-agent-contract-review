@@ -10,10 +10,20 @@ from ..schemas import Suggestion
 from ..state import ContractState
 
 SYSTEM = (
-    "You are a contract drafter. Rewrite the clause so that it is balanced and reciprocal between the parties, "
-    "keeping its business purpose. Use the reference clauses as models. NEVER invent numbers, amounts or "
-    "durations: use placeholders like [AMOUNT], [NUMBER] days, [DURATION]. Write the clause in English "
-    "(same language as the contract). 'rationale' in French. 'reference_ids' = ids of references you used."
+    "You are a contract drafter. Rewrite the clause so that it is more balanced between the parties, with the "
+    "SMALLEST change that removes the imbalance. Rules:\n"
+    "1. Keep the business purpose, the parties' names, section references, defined terms, and every condition, "
+    "exception, carve-out and time window of the original, unless that element is itself the imbalance.\n"
+    "2. Make a right or protection reciprocal ONLY when it makes commercial sense for both parties (e.g. a "
+    "termination right, a liability exclusion, a notice period). If a restriction exists because of one party's "
+    "role (a licensee using know-how, a seller in an acquisition, a person licensing her image, an exclusive "
+    "distributor), do NOT impose it on the other party: limit it instead (shorter duration, narrower scope or "
+    "territory, compensation, exit right).\n"
+    "3. NEVER invent numbers, amounts, durations, formulas, new obligations or new exceptions. Replace a number "
+    "only with one of these placeholders: [AMOUNT], [NUMBER], [DURATION], [PERCENTAGE], [TERRITORY], [DATE].\n"
+    "4. If the clause is ALREADY reciprocal and balanced, set already_balanced=true and copy it unchanged.\n"
+    "Write the clause in English (same language as the contract). 'rationale' in French. "
+    "'reference_ids' = ids of the references you used."
 )
 
 # Modèles utilisés en mode sans LLM (baseline).
@@ -33,6 +43,7 @@ class _Draft(BaseModel):
     proposed: str
     rationale: str
     reference_ids: list[str] = []
+    already_balanced: bool = False
 
 
 def drafter_node(state: ContractState) -> dict:
@@ -57,7 +68,10 @@ def drafter_node(state: ContractState) -> dict:
             user = (f"Category: {cl.category}\nRisk: {risk.level} ({', '.join(risk.imbalance_types)})\n"
                     f"Why: {risk.justification}\n\nClause:\n{cl.text}\n\nReference clauses:\n{ref_txt}{feedback}")
             res = ask_structured(SYSTEM, user, _Draft)
-            if res:
+            if res and res.already_balanced:
+                sugg = Suggestion(clause_id=cid, original=cl.text, proposed=cl.text, rationale=res.rationale,
+                                  reference_ids=[], iteration=iteration, no_change=True)
+            elif res:
                 sugg = Suggestion(clause_id=cid, original=cl.text, proposed=res.proposed, rationale=res.rationale,
                                   reference_ids=res.reference_ids, iteration=iteration)
         if sugg is None:

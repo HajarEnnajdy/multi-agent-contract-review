@@ -59,6 +59,7 @@ class Suggestion(BaseModel):
     rationale: str
     reference_ids: list[str] = []
     iteration: int = 1
+    no_change: bool = False   # le Rédacteur juge la clause déjà équilibrée et la laisse telle quelle
 
 
 class Critique(BaseModel):

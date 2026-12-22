@@ -20,3 +20,21 @@ def test_problem_kind():
 def test_placeholders():
     assert len(PLACEHOLDER.findall("within [NUMBER] days, up to [AMOUNT]")) == 2
     assert not PLACEHOLDER.findall("within thirty (30) days")
+
+
+def test_critic_asymmetry_and_placeholders():
+    from projet44.agents.critic import asymmetry_score, bad_placeholders
+    cat = "Termination For Convenience"
+    assert asymmetry_score(cat, "EKR may terminate this Agreement for convenience at any time.") > 0
+    assert asymmetry_score(cat, "Either Party may terminate this Agreement for convenience at any time.") == 0
+    # « Uncapped Liability » se déclenche sur toute clause : ce n'est pas une asymétrie
+    assert asymmetry_score("Uncapped Liability", "Neither party shall be liable for indirect damages.") == 0
+    assert bad_placeholders("Section 6.13 applies.", "Section [SECTION_A] applies within [NUMBER] days.") == ["SECTION_A"]
+    assert bad_placeholders("upon [***] months' notice", "upon [***] months' notice") == []
+
+
+def test_critic_rejects_generic_text():
+    from projet44.agents.critic import vocabulary_overlap
+    original = "EKR may terminate this Agreement for convenience upon sixty days written notice to PPI."
+    assert vocabulary_overlap(original, "Either Party may terminate this Agreement for convenience upon [NUMBER] days written notice to the other Party.") > 0.3
+    assert vocabulary_overlap(original, "Each party's aggregate liability shall not exceed [AMOUNT].") < 0.3
